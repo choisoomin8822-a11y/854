@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>내 운동 노트</title>
+<style>
+:root{--bg:#eef2f5;--card:#fff;--ink:#16232e;--sub:#526575;--line:#cfd9e0;--a:#1d5fd1;--on:#fff;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#101a24;--card:#192633;--ink:#e8eef3;--sub:#a3b4c2;--line:#31424f;--a:#7fb0ff;--on:#0b1520}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Apple SD Gothic Neo",sans-serif}
+main{max-width:640px;margin:auto;padding:16px 16px 220px}h1{font-size:1.5rem;margin:8px 0}h2{font-size:1.1rem}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:42px}
+button{cursor:pointer}.on,.go{background:var(--a);color:var(--on);border-color:var(--a)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}.row>input{flex:1;min-width:90px;width:0}
+.c{background:var(--card);border-bottom:1px solid var(--line);padding:12px}.c small,.s{color:var(--sub)}summary{cursor:pointer}a{color:var(--a)}
+#t{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:3px solid var(--a);padding:6px 12px calc(6px + env(safe-area-inset-bottom));text-align:center}
+#t .row{justify-content:center;margin:4px 0}#time{font-size:2.8rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+</style></head><body><main>
+<h1>내 운동 노트</h1>
+<div class="row" id="tabs"></div><div id="view"></div></main>
+<div id="t"><div id="label" class="s">휴식 타이머</div><div id="time">01:00</div>
+<div class="row" id="pre"></div>
+<div class="row"><button id="start" class="go">시작</button><button onclick="adj(-10)">-10초</button><button onclick="adj(10)">+10초</button><button onclick="set(base,name)">처음으로</button><button onclick="interval()">인터벌 20분</button></div></div>
+<script>
+const $=s=>document.querySelector(s);
+/* 이름: [설명, 주의점] */
+const D={
+"스태퍼":["계단 오르듯 발판을 밟는 유산소","상체를 세우고 손잡이에 기대지 않기"],
+"흉추 로테이션":["네발 자세에서 한 손을 머리에 대고 등 윗부분을 돌려 열기","허리가 아닌 등을 회전"],
+"푸시업 워밍업":["바닥을 밀어 가슴·삼두 깨우기","머리부터 무릎까지 일직선"],
+"데드버그":["누워서 반대쪽 팔과 다리를 천천히 뻗기","허리를 바닥에 붙이기"],
+"플랭크":["팔꿈치로 버티는 코어 운동","허리가 처지지 않게, 숨 참지 않기"],
+"고관절 스트레칭 & 런지 트위스트":["런지 자세에서 상체를 앞다리 쪽으로 돌리기","앞무릎이 안으로 무너지지 않게"],
+"암 서클 & 어깨 가동성":["팔을 벌려 원 그리기","작은 원에서 큰 원으로"],
+"전신 스트레칭":["주요 근육을 20~30초씩 늘리기","반동 주지 않기"],
+"덤벨 플랫 벤치프레스":["누워서 덤벨을 가슴 위로 밀기","날개뼈를 모으고 3초간 내리기"],
+"덤벨 플랫 플라이":["팔을 벌렸다가 안듯이 모으기","팔꿈치 살짝 굽힘, 너무 깊이 내리지 않기"],
+"덤벨 풀오버":["덤벨 1개를 가슴 위에서 머리 뒤로 넘겼다 당기기","벤치에 가로로 누워 허리 꺾임 주의. 벤치가 흔들리면 세로로 눕기"],
+"오버헤드 트라이셉스 익스텐션":["머리 뒤에서 덤벨 1개를 위로 펴기","팔꿈치가 벌어지지 않게"],
+"덤벨 킥백":["상체를 숙이고 팔꿈치를 뒤로 펴기","위팔 고정, 어깨 들지 않기"],
+"원암 덤벨 로우":["벤치를 짚고 한 팔로 골반 쪽에 당기기","당긴 뒤 1초 정지, 몸통 돌리지 않기"],
+"벤트오버 투암 덤벨 로우":["상체를 숙이고 양팔 당기기","등을 곧게"],
+"덤벨 슈러그":["어깨를 귀 쪽으로 으쓱","2초 버티기, 어깨 돌리지 않기"],
+"덤벨 바이셉 컬":["손바닥을 위로 해 팔 굽히기","몸 반동 쓰지 않기"],
+"덤벨 해머 컬":["손바닥이 마주 보게 팔 굽히기","팔꿈치를 몸 옆에 고정"],
+"고블릿 스쿼트":["덤벨 1개를 가슴 앞에 안고 앉았다 일어서기","3초 내려가 1초 멈춤, 무릎은 발끝 방향"],
+"덤벨 루마니안 데드리프트":["엉덩이를 뒤로 빼며 덤벨을 다리 따라 내리기","등을 곧게, 햄스트링이 당기는 곳까지만"],
+"불가리안 스플릿 스쿼트":["뒷발을 벤치에 올리고 한 다리로 앉기","흔들리면 맨몸, 벽 근처에서"],
+"덤벨 카프 레이즈":["발뒤꿈치를 들었다 내리기","위에서 잠깐 멈춤"],
+"벤치 리버스 크런치":["벤치에 누워 무릎을 가슴 쪽으로 말아 올리기","반동 없이, 머리 위 벤치 잡기"],
+"시티드 덤벨 숄더프레스":["앉아서 덤벨을 머리 위로 밀기","허리 젖히지 않기"],
+"사이드 레터럴 레이즈":["팔을 옆으로 어깨높이까지","승모에 힘이 가면 끊고 휴식"],
+"리어 델트 플라이":["상체를 숙이고 팔을 옆으로 벌리기","가볍게, 뒷어깨에 집중"],
+"플랫 벤치 딥스":["벤치를 뒤로 짚고 팔 굽혔다 펴기","어깨가 찝히면 생략, 벤치가 밀리지 않는지 확인"],
+"클로즈그립 덤벨 프레스":["덤벨을 모아 잡고 밀기","팔꿈치를 몸 가까이"],
+"덤벨 스러스터":["스쿼트 후 일어서며 머리 위로 밀기","다리 힘을 이어서 사용"],
+"덤벨 컬 투 프레스":["팔 굽힌 뒤 바로 머리 위로 밀기","반동 주지 않기"]};
+/* [이름, 처방, 반복 상한] 상한 0이면 증량 판단 제외 */
+const P=(n,t,h=0)=>[n,t,h],S=t=>P("스태퍼",t);
+const W={
+월:{t:"가슴·삼두",am:[S("25분 보통"),P("흉추 로테이션","2×10 양쪽"),P("푸시업 워밍업","2×8~10")],pm:[P("덤벨 플랫 벤치프레스","4×12~15",15),P("덤벨 플랫 플라이","3×12~15",15),P("덤벨 풀오버","3×12~15",15),P("오버헤드 트라이셉스 익스텐션","3×12~15",15),P("덤벨 킥백","3×12~15",15)]},
+화:{t:"등·이두",am:[S("25분 보통"),P("데드버그","3×10 양쪽"),P("플랭크","3×40초")],pm:[P("원암 덤벨 로우","4×12~15 양쪽",15),P("벤트오버 투암 덤벨 로우","3×12~15",15),P("덤벨 슈러그","3×15~20",20),P("덤벨 바이셉 컬","3×12~15",15),P("덤벨 해머 컬","3×12~15",15)]},
+수:{t:"하체·코어",am:[S("20분 (준비 1분, 빠름 1분+보통 2분 ×6, 정리 1분)"),P("고관절 스트레칭 & 런지 트위스트","2×8 양쪽")],pm:[P("고블릿 스쿼트","4×15~20",20),P("덤벨 루마니안 데드리프트","4×12~15",15),P("불가리안 스플릿 스쿼트","3×8~12 양쪽",12),P("덤벨 카프 레이즈","3×20",20),P("벤치 리버스 크런치","3×12~15")]},
+목:{t:"어깨·상체",am:[S("25분 보통"),P("암 서클 & 어깨 가동성","2×앞뒤 15")],pm:[P("시티드 덤벨 숄더프레스","4×12~15",15),P("사이드 레터럴 레이즈","3×12~15",15),P("리어 델트 플라이","3×12~15",15),P("플랫 벤치 딥스","3×8~12"),P("클로즈그립 덤벨 프레스","3×10~15",15)]},
+금:{t:"전신 순환",am:[S("30분 (마지막 10분 속도업)"),P("전신 스트레칭","10분")],pm:[P("덤벨 플랫 벤치프레스","3×12~15",15),P("원암 덤벨 로우","3×12~15 양쪽",15),P("덤벨 스러스터","3×10~12",12),P("덤벨 컬 투 프레스","3×10~12",12),P("플랭크","3×45초")]}};
+Object.assign(D,{
+"복압 호흡(드로인)":["숨을 쉬며 배를 살짝 당겨 유지","숨 참지 않기"],
+"덤벨 수트케이스 캐리":["한 손에 덤벨을 들고 걷기 또는 제자리걸음","몸이 기울지 않게"],
+"사이드 플랭크":["옆으로 누워 팔꿈치로 버티기","골반이 처지지 않게"],
+"덤벨 스플릿 스쿼트/런지":["앞뒤로 발을 벌려 앉았다 일어서기","앞무릎은 발끝 방향"]});
+const X=" [코어]";
+const V={
+월:{t:"상체 A · 가슴·등 + 코어 A",am:[S("25분 약간 숨차게"),P("흉추 로테이션","2×10 양쪽"),P("복압 호흡(드로인)","2×30초")],pm:[P("덤벨 플랫 벤치프레스","4×12~15",15),P("원암 덤벨 로우","4×12~15 양쪽",15),P("덤벨 플랫 플라이","3×12~15",15),P("시티드 덤벨 숄더프레스","3×12~15",15),P("덤벨 바이셉 컬","3×12~15",15),P("데드버그","3×10 양쪽"+X),P("덤벨 수트케이스 캐리","2×좌우 45초"+X)]},
+화:{t:"하체 A · 허벅지 앞·엉덩이 + 코어 B",am:[S("25분 일정 속도"),P("고관절 스트레칭 & 런지 트위스트","2×8 양쪽")],pm:[P("고블릿 스쿼트","4×15~20",20),P("불가리안 스플릿 스쿼트","3×8~12 양쪽 맨몸"),P("덤벨 루마니안 데드리프트","3×12~15",15),P("덤벨 카프 레이즈","3×20",20),P("벤치 리버스 크런치","3×12~15 (3초 내리기)"+X),P("플랭크","3×45초"+X)]},
+수:{t:"회복 · 유산소 · 코어 (근력 휴식)",am:[S("25분 편안하게"),P("전신 스트레칭","5분")],pm:[S("인터벌 20분 (빠름 1분+보통 2분, 약 6~7회)"),P("데드버그","3×10 양쪽"),P("벤치 리버스 크런치","3×12~15"),P("사이드 플랭크","2×좌우 30초"),P("플랭크","3×45초"),P("전신 스트레칭","5분")]},
+목:{t:"상체 B · 어깨·팔·등 + 코어 A",am:[S("25분 일정 속도"),P("암 서클 & 어깨 가동성","2×앞뒤 15")],pm:[P("덤벨 플랫 벤치프레스","3×12~15",15),P("벤트오버 투암 덤벨 로우","4×12~15",15),P("사이드 레터럴 레이즈","3×12~15",15),P("오버헤드 트라이셉스 익스텐션","3×12~15",15),P("덤벨 해머 컬","3×12~15",15),P("데드버그","3×10 양쪽"+X),P("사이드 플랭크","2×좌우 30초"+X)]},
+금:{t:"하체 B · 허벅지 뒤·순환 + 코어 B",am:[S("30분 (마지막 10분 속도업)"),P("전신 스트레칭","5분")],pm:[P("덤벨 루마니안 데드리프트","4×12~15",15),P("고블릿 스쿼트","3×15~20",20),P("덤벨 스플릿 스쿼트/런지","3×10~12 양쪽",12),P("덤벨 슈러그","3×15~20",20),P("벤치 리버스 크런치","3×12~15"+X),P("플랭크","3×45초"+X)]}};
+let db={body:[],ex:[]},ok=true;
+try{db=JSON.parse(localStorage.getItem("wk"))||db}catch(e){ok=false}
+const save=()=>{try{localStorage.setItem("wk",JSON.stringify(db))}catch(e){alert("저장하지 못했어요. 브라우저 저장 설정을 확인하세요.")}};
+const today=()=>new Date().toLocaleDateString("sv");
+const esc=s=>String(s).replace(/[<>&"]/g,c=>"&#"+c.charCodeAt(0)+";");
+const info=n=>`${D[n][0]}<br>주의: ${D[n][1]}<br><a target="_blank" href="https://www.youtube.com/results?search_query=${encodeURIComponent(n+" 자세")}">영상으로 자세 보기</a>`;
+/* 증량 판단: 같은 무게의 최근 2회 */
+function advice(n,h){
+const l=db.ex.filter(x=>x.n==n);if(!l.length)return"기록 없음";
+const a=l.slice(-2),k=a[a.length-1].kg,b=db.body[db.body.length-1];
+if(b&&b.date==today()&&(b.pain=="있음"||b.sleep<6))return`${k}kg 유지 (통증 또는 수면 부족)`;
+if(a.length==2&&a.every(x=>x.kg==k&&x.min>=h&&x.rir>=2))return`증량 가능! ${k}kg → ${k+1}kg 시도, 반복은 낮은 쪽부터`;
+return`${k}kg 유지 (모든 세트 ${h}회 + 여유 2회를 2번 연속 달성하면 증량)`}
+/* 섭취 칼로리 */
+db.food=db.food||[];
+const F=[["쌀밥 1공기",300],["고구마 1개(150g)",190],["닭가슴살 100g",110],["삶은 계란 1개",75],["두부 반 모",130],["우유 200ml",130],["바나나 1개",90],["사과 1개",110],["김치찌개 1인분",250],["된장찌개 1인분",150],["제육볶음 1인분",450],["삼겹살 구이 100g",400],["비빔밥 1그릇",600],["김밥 1줄",450],["라면 1봉",500],["짜장면 1그릇",700],["프라이드치킨 1조각",250],["아메리카노 1잔",10],["맥주 500ml",220],["소주 1병",400]];
+const AGE=[["19~29세",2600,19,29],["30~49세",2500,30,49],["50~64세",2200,50,64]];
+const total=d=>db.food.filter(f=>f.date==d).reduce((a,f)=>a+f.kcal,0);
+const bar=(label,v,me)=>`<div style="margin:6px 0">${label} <b>${v.toLocaleString()} kcal</b><div style="height:12px;background:var(--line)"><div style="height:12px;width:${Math.min(100,v/35)}%;background:${me?"var(--a)":"var(--sub)"}"></div></div></div>`;
+function kcal(){
+const t=total(today()),g=AGE.find(a=>db.age>=a[2]&&db.age<=a[3]);
+const days=[6,5,4,3,2,1,0].map(i=>{const d=new Date();d.setDate(d.getDate()-i);return d.toLocaleDateString("sv")}).filter(d=>total(d));
+return`<h2>오늘 먹은 칼로리</h2><div class="row"><label>내 나이 <input type="number" style="width:90px" value="${db.age||""}" onchange="db.age=+this.value;save();show()"></label></div>
+${bar("오늘 내 섭취",t,1)}${AGE.map(a=>bar(a[0]+" 남자 기준"+(a==g?" (내 나이대)":""),a[1])).join("")}
+<p><b>${!t?"먹은 음식을 추가해 보세요.":g?`내 나이대 기준보다 ${Math.abs(g[1]-t).toLocaleString()} kcal ${t>g[1]?"많아요":"적어요 (하루가 끝나기 전이면 남은 끼니 포함 전)"}`:"나이를 입력하면 비교해 드려요."}</b></p>
+<p class="s">기준: 2025 한국인 영양소 섭취기준의 에너지 필요추정량. 평균적인 체격 기준이라 내 목표량과는 다를 수 있어요.</p>
+<div class="row"><input id="fn" placeholder="음식 이름" oninput="food(this.value)"><input id="fk" type="number" placeholder="kcal"><button class="go" onclick="addFood()">추가</button></div><div id="fl" class="row"></div>
+${db.food.map((f,i)=>f.date==today()?`<div class="c">${esc(f.name)} ${f.kcal}kcal <button onclick="db.food.splice(${i},1);save();show()">삭제</button></div>`:"").join("")}
+<h2>최근 7일</h2>${days.map(d=>bar(d.slice(5),total(d),1)).join("")||"<p>아직 기록이 없어요.</p>"}<h2>몸 상태</h2>`}
+function food(q){$("#fl").innerHTML=q?F.map((f,i)=>f[0].replace(/ /g,"").includes(q.replace(/ /g,""))?`<button onclick="pick(${i})">${f[0]} 약 ${f[1]}kcal</button>`:"").join("")+`<a target="_blank" href="https://search.naver.com/search.naver?query=${encodeURIComponent(q+" 칼로리")}">“${esc(q)}” 칼로리 검색</a>`:""}
+function pick(i){$("#fn").value=F[i][0];$("#fk").value=F[i][1]}
+function addFood(){const n=$("#fn").value.trim(),k=+$("#fk").value;if(!n||!(k>0))return alert("음식 이름과 kcal를 입력하세요.");db.food.push({date:today(),name:n,kcal:k});save();show()}
+const views={
+운동(){
+const wk=week(),ph=phase||(wk>=5?2:1),R=ph==2?V:W;
+const head=`<div class="row">${["1~4주차 기본","5주차~ 2분할"].map((x,i)=>`<button class="${ph==i+1?"on":""}" onclick="phase=${i+1};show()">${x}</button>`).join("")}</div><div class="row"><label>1주차 시작일 <input type="date" value="${db.start||""}" onchange="db.start=this.value;phase=0;save();show()"></label><b>${wk>0?wk+"주차":""}</b></div>`;
+const opt=Object.keys(R).map(d=>`<button class="${d==day?"on":""}" onclick="day='${d}';show()">${d}</button>`).join("");
+const list=(a,pm)=>a.map(([n,t,h])=>`<div class="c"><details><summary><b>${n}</b> ${t}${pm&&!/플랭크|크런치|딥스|데드버그|스태퍼|스트레칭|불가리안/.test(n)?" · "+(db.ex.filter(x=>x.n==n).pop()?.kg??5)+"kg":""}</summary><p>${info(n)}</p></details>${h?`<small>${advice(n,h)}</small><div class="row"><input type="number" step="0.5" placeholder="kg" value="${db.ex.filter(x=>x.n==n).pop()?.kg??5}"><input type="number" placeholder="최저 세트 횟수"><input type="number" placeholder="여유 횟수"><button onclick="log(this,'${n}')">기록</button></div>`:""}</div>`).join("");
+return head+`<div class="row">${opt}</div><h2>${day}요일 ${R[day].t}</h2><h2>AM ${ph==2?(day=="수"?"06:45~07:15":"06:45~07:20"):"출근 전"}</h2>${list(R[day].am)}<h2>PM ${ph==2?(day=="수"?"19:00~19:45":"19:00~20:00"):"19:00"}</h2>${list(R[day].pm,1)}<p class="s">토·일은 완전 휴식 (원하면 가벼운 산책)</p>`},
+"운동 사전"(){return`<div class="row"><input placeholder="운동 이름 검색 (예: 컬)" oninput="find(this.value)"></div><div id="dict"></div>`},
+"몸 기록"(){return kcal()+`<div class="row"><input id="w" type="number" step="0.1" placeholder="체중 kg"><input id="wa" type="number" step="0.1" placeholder="허리 cm"></div><div class="row"><input id="sl" type="number" step="0.5" placeholder="수면 시간"><input id="hr" type="number" placeholder="안정 심박"></div><div class="row">통증 <select id="pa"><option>없음</option><option>있음</option></select><button class="go" onclick="body()">오늘 몸 상태 저장</button></div>
+${db.body.slice(-14).reverse().map(b=>`<div class="c">${b.date}: ${b.w||"-"}kg, 허리 ${b.wa||"-"}, 수면 ${b.sl??b.sleep??"-"}시간, 심박 ${b.hr||"-"}, 통증 ${esc(b.pain)}</div>`).join("")||"<p>아직 기록이 없어요. 오늘 상태부터 적어 보세요.</p>"}
+<h2>증량 기준</h2><p>1) 처음 2주는 5kg로 자세 익히기.<br>2) 모든 세트를 반복 상한까지, 2회 더 할 여유를 남기고 2번 연속 성공하면 증량.<br>3) 하체·로우가 먼저 오르고, 레터럴·리어 델트·킥백은 천천히. 1kg도 20% 증가라 버거우면 느리게 내리기나 횟수로 대신하세요.<br>4) 통증이 있거나 수면 6시간 미만이면 유지.</p>
+<h2>백업</h2><div class="row"><button onclick="exp()">백업 파일 저장</button><label>불러오기 <input type="file" accept=".json" onchange="imp(this.files[0])"></label></div>`}};
+const week=()=>db.start?Math.floor((Date.parse(today())-Date.parse(db.start))/6048e5)+1:0;
+let phase=0,tab="운동",day="월화수목금"[new Date().getDay()-1]||"월";
+function show(){$("#tabs").innerHTML=Object.keys(views).map(k=>`<button class="${k==tab?"on":""}" onclick="tab='${k}';show()">${k}</button>`).join("");$("#view").innerHTML=(ok?"":"<p>저장된 기록을 읽지 못했어요.</p>")+views[tab]();if(tab=="운동 사전")find("")}
+function find(q){$("#dict").innerHTML=Object.keys(D).filter(n=>n.replace(/ /g,"").includes(q.replace(/ /g,""))).map(n=>`<div class="c"><b>${n}</b><br>${info(n)}</div>`).join("")||`<p><a target="_blank" href="https://www.youtube.com/results?search_query=${encodeURIComponent(q+" 운동 자세")}">유튜브에서 “${esc(q)}” 찾기</a></p>`}
+function log(btn,n){const v=[...btn.parentNode.querySelectorAll("input")].map(i=>i.value);if(v.includes(""))return alert("세 칸을 모두 입력하세요.");db.ex.push({date:today(),n,kg:+v[0],min:+v[1],rir:+v[2]});save();show()}
+function body(){const g=i=>$("#"+i).value,sl=g("sl");db.body=db.body.filter(b=>b.date!=today());db.body.push({date:today(),w:+g("w"),wa:+g("wa"),sleep:sl?+sl:undefined,hr:+g("hr"),pain:g("pa")});save();show()}
+function exp(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(db)]));a.download="workout-"+today()+".json";a.click()}
+async function imp(f){try{const d=JSON.parse(await f.text());if(!d.ex||!d.body)throw 0;if(confirm("현재 기록을 백업 파일로 바꿀까요?")){db=d;db.food=db.food||[];save();show()}}catch(e){alert("백업 파일이 아니에요.")}}
+/* 타이머 */
+let base=60,left=60,end=0,id=0,seq=[],name="휴식 타이머",ac;
+const draw=()=>{$("#time").textContent=[left/60|0,left%60].map(x=>String(x).padStart(2,"0")).join(":");$("#label").textContent=name;$("#start").textContent=id?"일시정지":"시작"};
+function stop(){clearInterval(id);id=0}
+function set(s,n="휴식 타이머"){stop();seq=[];base=left=s;name=n;draw()}
+function adj(s){left=Math.max(1,left+s);if(id)end=Date.now()+left*1000;draw()}
+function beep(){navigator.vibrate?.(500);if(!ac)return;const o=ac.createOscillator();o.connect(ac.destination);o.frequency.value=880;o.start();o.stop(ac.currentTime+.6)}
+function run(){end=Date.now()+left*1000;id=setInterval(()=>{left=Math.max(0,Math.ceil((end-Date.now())/1000));if(!left){stop();beep();if(seq.length){[name,left]=seq.shift();run()}else{name="끝!"}}draw()},250)}
+$("#start").onclick=()=>{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();if(id)stop();else{if(!left)left=base;run()}draw()};
+function interval(){set(60,"준비 (보통)");for(let i=1;i<=6;i++)seq.push([`빠름 ${i}/6`,60],[`보통 ${i}/6`,120]);seq.push(["정리",60])}
+$("#pre").innerHTML=[30,40,45,60,90].map(s=>`<button onclick="set(${s})">${s}초</button>`).join("")+`<button onclick="set(1500,'스태퍼')">25분</button><button onclick="const m=prompt('몇 분?');if(m>0)set(Math.round(m*60))">직접</button>`;
+show();draw();
+</script></body></html>
